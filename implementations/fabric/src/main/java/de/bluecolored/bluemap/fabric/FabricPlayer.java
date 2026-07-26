@@ -147,7 +147,7 @@ public class FabricPlayer extends Player {
         this.rotation = new Vector3d(player.getXRot(), player.getYHeadRot(), 0);
         this.sneaking = player.isShiftKeyDown();
 
-        net.minecraft.server.level.ServerLevel world = player.level();
+        net.minecraft.server.level.ServerLevel world = player.serverLevel();
 
         this.skyLight = world.getLightEngine().getLayerListener(LightLayer.SKY).getLightValue(player.blockPosition());
         this.blockLight = world.getLightEngine().getLayerListener(LightLayer.BLOCK).getLightValue(player.blockPosition());

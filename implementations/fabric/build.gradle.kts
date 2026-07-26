@@ -1,20 +1,17 @@
-import com.matthewprenger.cursegradle.CurseRelation
+import net.fabricmc.loom.task.RemapJarTask
 
 plugins {
     bluemap.implementation
-    bluemap.modrinth
-    bluemap.curseforge
     alias ( libs.plugins.loom )
 }
 
 val supportedMinecraftVersions = listOf(
-    "26.1", "26.1.1", "26.1.2",
-    "26.2"
+    "1.20.1"
 )
 
-val minecraftVersion = "26.1"
-val fabricLoaderVersion = "0.18.4"
-val fabricApiVersion = "0.144.0+26.1"
+val minecraftVersion = supportedMinecraftVersions.first()
+val fabricLoaderVersion = "0.16.14"
+val fabricApiVersion = "0.92.11+1.20.1"
 
 val shadowInclude: Configuration by configurations.creating
 configurations.api.get().extendsFrom(shadowInclude)
@@ -26,9 +23,14 @@ dependencies {
     }
 
     minecraft ("com.mojang:minecraft:${minecraftVersion}")
-    implementation ("net.fabricmc:fabric-loader:${fabricLoaderVersion}")
-    implementation ("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
-    implementation ( libs.fabric.permissions )
+
+    // 1.20.1 is obfuscated, unlike 26.1+. The sources are written against Mojang names,
+    // so we map to those and let loom remap to intermediary for production.
+    mappings ( loom.officialMojangMappings() )
+
+    modImplementation ("net.fabricmc:fabric-loader:${fabricLoaderVersion}")
+    modImplementation ("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
+    modImplementation ( libs.fabric.permissions )
 
     shadowInclude ( libs.bluecommands.brigadier ) {
         exclude ( group = "com.mojang", module = "brigadier" )
@@ -53,6 +55,8 @@ tasks.shadowJar {
         exclude( dependency ( libs.bluenbt.get() ) )
         exclude( dependency ( libs.fabric.permissions.get() ) )
     }
+
+    exclude ("META-INF/services/net.kyori.adventure*") // not correctly relocated and not needed -> exclude
 
     // adventure
     relocate ("net.kyori", "de.bluecolored.shadow.adventure")
@@ -84,6 +88,7 @@ tasks.shadowJar {
 tasks.withType(ProcessResources::class).configureEach {
     val replacements = mapOf(
         "version" to project.version,
+        "minecraft_version" to minecraftVersion,
         "fabric_loader_version" to fabricLoaderVersion,
         "java_version" to java.toolchain.languageVersion.get()
     )
@@ -93,40 +98,14 @@ tasks.withType(ProcessResources::class).configureEach {
     )) { expand(replacements) }
 }
 
-val mergeShadowAndJarJar = tasks.register<Jar>("mergeShadowAndJarJar") {
-    dependsOn( tasks.shadowJar, tasks.jar )
-    from (
-        zipTree( tasks.shadowJar.map { it.outputs.files.singleFile } ).matching {
-            exclude("fabric.mod.json")
-        },
-        zipTree( tasks.jar.map { it.outputs.files.singleFile } ).matching {
-            include("META-INF/jars/**")
-            include("fabric.mod.json")
-        }
-    ).exclude(
-        "META-INF/services/net.kyori.adventure*" // not correctly relocated and not needed -> exclude
-    )
-    archiveFileName = "${project.name}-${project.version}-merged.jar"
+val remappedShadowJar = tasks.register("remappedShadowJar", type = RemapJarTask::class) {
+    dependsOn (tasks.shadowJar)
+    archiveFileName = "${project.name}-${project.version}-shadow-remapped.jar"
+    inputFile = tasks.shadowJar.flatMap { it.archiveFile }
+    addNestedDependencies = true
 }
 
 tasks.getByName<CopyFileTask>("release") {
-    dependsOn(mergeShadowAndJarJar)
-    inputFile = mergeShadowAndJarJar.flatMap { it.archiveFile }
-}
-
-modrinth {
-    gameVersions.addAll(supportedMinecraftVersions)
-    dependencies { required.project("P7dR8mSH") } // Fabric API
-}
-
-curseforgeBlueMap {
-    addGameVersion("Fabric")
-    addGameVersion("Java ${java.toolchain.languageVersion.get()}")
-    //addGameVersion("Server")
-    supportedMinecraftVersions.forEach {
-        addGameVersion(it)
-    }
-    relations( closureOf<CurseRelation> {
-        requiredDependency("fabric-api")
-    })
+    dependsOn(remappedShadowJar)
+    inputFile = remappedShadowJar.flatMap { it.archiveFile }
 }

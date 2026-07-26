@@ -25,18 +25,15 @@
 package de.bluecolored.bluemap.fabric;
 
 import com.flowpowered.math.vector.Vector3d;
-import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
 import de.bluecolored.bluemap.common.commands.TextFormat;
 import de.bluecolored.bluemap.common.serverinterface.CommandSource;
 import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
+import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.ComponentSerialization;
-import me.lucko.fabric.api.permissions.v0.Permissions;
-import net.minecraft.server.permissions.PermissionLevel;
 
+import java.util.Objects;
 import java.util.Optional;
 
 public class FabricCommandSource implements CommandSource {
@@ -54,14 +51,15 @@ public class FabricCommandSource implements CommandSource {
         if (TextFormat.lineCount(text) > 1)
             text = Component.newline().append(text).appendNewline();
 
-        JsonElement textJson = GsonComponentSerializer.gson().serializeToTree(text.compact());
-        net.minecraft.network.chat.Component minecraftText = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, textJson).getOrThrow();
-        delegate.sendSystemMessage(minecraftText);
+        // ComponentSerialization only exists since 1.20.5
+        delegate.sendSystemMessage(Objects.requireNonNull(net.minecraft.network.chat.Component.Serializer
+                .fromJson(GsonComponentSerializer.gson().serialize(text.compact()))));
     }
 
     @Override
     public boolean hasPermission(String permission) {
-        return Permissions.check(delegate, permission, PermissionLevel.MODERATORS);
+        // PermissionLevel does not exist in 1.20.1; MODERATORS is vanilla level 1
+        return Permissions.check(delegate, permission, 1);
     }
 
     @Override

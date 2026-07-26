@@ -26,7 +26,7 @@ package de.bluecolored.bluemap.fabric;
 
 import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
 import de.bluecolored.bluemap.core.util.Key;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import java.io.IOException;
@@ -47,9 +47,11 @@ public class FabricWorld implements ServerWorld {
         this.delegate = new WeakReference<>(delegate);
 
         MinecraftServer server = Objects.requireNonNull(delegate.getServer());
-        this.worldFolder = server.getServerDirectory().resolve(server.getWorldPath(LevelResource.ROOT));
+        // getServerDirectory() returns a File in 1.20.1, a Path only since 1.21.2
+        this.worldFolder = server.getServerDirectory().toPath()
+                .resolve(server.getWorldPath(LevelResource.ROOT));
 
-        Identifier id = delegate.dimension().identifier();
+        ResourceLocation id = delegate.dimension().location();
         this.dimension = new Key(id.getNamespace(), id.getPath());
     }
 
