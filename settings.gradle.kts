@@ -24,11 +24,12 @@ include(":common")
 
 implementation("cli")
 implementation("fabric")
-implementation("forge")
-implementation("neoforge")
-implementation("paper")
-implementation("spigot")
-implementation("sponge")
+// only cli + fabric are backported to MC 1.20.1
+//implementation("forge")
+//implementation("neoforge")
+//implementation("paper")
+//implementation("spigot")
+//implementation("sponge")
 
 fun implementation(name: String) {
     val project = ":$name"
