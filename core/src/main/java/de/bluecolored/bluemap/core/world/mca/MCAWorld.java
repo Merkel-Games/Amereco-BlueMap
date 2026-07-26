@@ -170,15 +170,18 @@ public class MCAWorld implements World {
     }
 
     public static Path resolveDimensionFolder(Path worldFolder, Key dimension) {
+        // Backport: MC 1.20.1 always uses the legacy layout for vanilla dimensions, so prefer it
+        // over the newer <world>/dimensions/<namespace>/<value> layout. Upstream probes the new
+        // layout first and only falls back once <legacy>/region exists, which means a
+        // never-visited nether/end resolves to a folder 1.20.1 never creates.
+        Path legacyDimensionFolder = legacyDimensionFolder(worldFolder, dimension);
+        if (Files.isDirectory(legacyDimensionFolder)) return legacyDimensionFolder;
+
         Path dimensionFolder = worldFolder.resolve("dimensions").resolve(dimension.getNamespace()).resolve(dimension.getValue());
         if (Files.isDirectory(dimensionFolder)) return dimensionFolder;
 
-        // try legacy format
-        Path legacyDimensionFolder = legacyDimensionFolder(worldFolder, dimension);
-        if (Files.isDirectory(legacyDimensionFolder.resolve("region"))) return legacyDimensionFolder;
-
         // might exist later
-        return dimensionFolder;
+        return legacyDimensionFolder;
     }
 
     private static Path legacyDimensionFolder(Path worldFolder, Key dimension) {
