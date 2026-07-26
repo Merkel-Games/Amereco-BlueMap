@@ -35,9 +35,14 @@ public class ColorMap {
     private final int[] colorMap;
 
     public ColorMap(BufferedImage map) {
+        this(readColorMap(map));
+    }
+
+    // inlined into the constructor upstream, which requires Java 25 flexible constructor bodies
+    private static int[] readColorMap(BufferedImage map) {
         int[] colorMap = new int[65536];
         map.getRGB(0, 0, 256, 256, colorMap, 0, 256);
-        this(colorMap);
+        return colorMap;
     }
 
     public ColorMap(int[] colorMap) {
